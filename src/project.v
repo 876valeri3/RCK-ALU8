@@ -1,27 +1,56 @@
 /*
- * Copyright (c) 2024 Your Name
+ * Copyright (c) 2026 Kayla Hewan
  * SPDX-License-Identifier: Apache-2.0
  */
 
 `default_nettype none
 
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_876valeri3_alu (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+  reg  [7:0] acc;
+  reg        exec_prev;
+  wire [7:0] alu_result;
+  wire       alu_carry;
+  wire       alu_zero;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+  alu_main u_alu (
+      .a      (acc),
+      .b      (ui_in),
+      .opcode (uio_in[3:0]),
+      .result (alu_result),
+      .carry  (alu_carry),
+      .zero   (alu_zero)
+  );
+
+  wire exec       = uio_in[4];
+  wire exec_pulse = exec & ~exec_prev;
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      acc       <= 8'b0000_0000;
+      exec_prev <= 1'b0;
+    end else begin
+      exec_prev <= exec;
+      if (exec_pulse) begin
+        acc <= alu_result;
+      end
+    end
+  end
+
+  assign uo_out  = acc;
+  assign uio_out = {alu_zero, alu_carry, 6'b00_0000};
+  assign uio_oe  = 8'b1100_0000;
+
+  wire _unused = &{ena, uio_in[7:5], 1'b0};
 
 endmodule
+
